@@ -1,0 +1,452 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 9571c73..b64c53b 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -41,7 +41,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std",
+ 
+ [target.'cfg(target_os = "windows")'.dependencies]
+ # already in the tree through GPUI's Windows backend
+-windows = { version = "0.62", features = ["Foundation", "Media", "Storage_Streams", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_Threading", "Win32_System_WinRT", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
++windows = { version = "0.62", features = ["Foundation", "Media", "Storage_Streams", "Win32_Security_Cryptography", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_Threading", "Win32_System_WinRT", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
+ 
+ [target.'cfg(target_os = "linux")'.dependencies]
+ # already in the tree through GPUI (ashpd); MPRIS for the desktop's media widget, see src/mpris.rs
+diff --git a/build.rs b/build.rs
+index db5fcdb..642d7dd 100644
+--- a/build.rs
++++ b/build.rs
+@@ -1,4 +1,17 @@
+ fn main() {
++    let vot_bridge = "tools/vot/dist/streamtube-vot.mjs";
++    let output = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR"))
++        .join("streamtube-vot.mjs");
++    println!("cargo:rerun-if-env-changed=STREAMTUBE_EMBED_VOT");
++    println!("cargo:rustc-check-cfg=cfg(streamtube_embed_vot)");
++    if std::env::var_os("STREAMTUBE_EMBED_VOT").is_some() {
++        println!("cargo:rustc-cfg=streamtube_embed_vot");
++        println!("cargo:rerun-if-changed={vot_bridge}");
++        std::fs::copy(vot_bridge, output).expect("Build the VOT bridge with npm run build in tools/vot first");
++    } else {
++        std::fs::write(output, []).expect("Create empty VOT bridge");
++    }
++
+     // application icon (resource id 1 is what the window and taskbar use)
+     #[cfg(windows)]
+     {
+diff --git a/src/i18n/locales/ru.json b/src/i18n/locales/ru.json
+index 9bbc942..14d0cab 100644
+--- a/src/i18n/locales/ru.json
++++ b/src/i18n/locales/ru.json
+@@ -480,6 +480,34 @@
+   "Raise video quality": "Повысить качество видео",
+   "Subtitles/CC": "Субтитры",
+   "Audio track": "Звуковая дорожка",
++  "Russian voice-over (VOT)": "Русская озвучка (VOT)",
++  "Preparing translation…": "Готовится перевод…",
++  "VOT module is missing": "Модуль VOT отсутствует",
++  "Could not prepare VOT module": "Не удалось подготовить модуль VOT",
++  "Could not save VOT audio": "Не удалось сохранить озвучку VOT",
++  "VOT requires Node.js 22.19 or newer": "Для VOT требуется Node.js 22.19 или новее",
++  "VOT requires an audio upload for this video": "Для озвучки этого ролика VOT требует загрузить исходное аудио",
++  "VOT is still preparing the translation. Try again later.": "VOT ещё готовит перевод. Попробуйте позже.",
++  "VOT could not translate this video": "VOT не смог перевести этот ролик",
++  "Could not switch to VOT audio": "Не удалось включить озвучку VOT",
++  "Original audio volume": "Громкость оригинала",
++  "Voice-over volume": "Громкость озвучки",
++  "Could not mix the original audio with VOT": "Не удалось смешать звук оригинала с озвучкой VOT",
++  "Lively voices": "Живые голоса",
++  "Sign in to Yandex": "Войти в Яндекс",
++  "Sign out of Yandex": "Выйти из Яндекса",
++  "Signed in to Yandex": "Вход в Яндекс выполнен",
++  "Sign in to Yandex again": "Войди в Яндекс заново",
++  "Connecting to Yandex…": "Вход в Яндекс…",
++  "Paste address and finish sign-in": "Вставить адрес и завершить вход",
++  "After confirming in Yandex, copy the full address of the confirmation page.": "После подтверждения в Яндексе скопируй полный адрес страницы подтверждения.",
++  "Copy the full address of the Yandex confirmation page": "Скопируй полный адрес страницы подтверждения Яндекса",
++  "This address belongs to a different Yandex sign-in attempt": "Этот адрес относится к другой попытке входа в Яндекс",
++  "Could not save your Yandex sign-in": "Не удалось сохранить данные входа в Яндекс",
++  "Yandex sign-in request failed": "Не удалось подключиться для входа в Яндекс",
++  "Yandex did not confirm sign-in. Start again.": "Яндекс не подтвердил вход. Начни вход заново.",
++  "Yandex did not return an access token": "Яндекс не выдал токен доступа",
++  "Lively voices are available for supported videos in English.": "Живые голоса доступны для поддерживаемых видео на английском.",
+   "Audio only (background)": "Только звук (в фоне)",
+   "Loop": "Повтор",
+   "Unskip": "Отменить пропуск",
+diff --git a/src/main.rs b/src/main.rs
+index 2b778ff..ec3c960 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -1,4 +1,4 @@
+-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
++#![cfg_attr(any(not(debug_assertions), streamtube_embed_vot), windows_subsystem = "windows")]
+ mod api;
+ mod assets;
+ mod display;
+diff --git a/src/player/controller.rs b/src/player/controller.rs
+index 60d87da..e879dd5 100644
+--- a/src/player/controller.rs
++++ b/src/player/controller.rs
+@@ -1,5 +1,6 @@
+ //! Player controller: owns the mpv instance, stream selection, SponsorBlock, queue and progress.
+ use super::mpv::{Mpv, MpvEvent, PropValue};
++use super::vot::{Audio as VotAudio, Dub, MixChannel};
+ use crate::i18n::{t as translate, tf};
+ use crate::api::services::{self, Segment};
+ use crate::api::streams;
+@@ -221,6 +222,7 @@ pub struct Player {
+     recovering_picture: bool,
+     pub channel_id: Option<String>,
+     pub audio_track: Option<String>,
++    dub: Dub,
+     /// "Stats for nerds" overlay
+     pub show_stats: bool,
+ }
+@@ -472,6 +474,7 @@ impl Player {
+             recovering_picture: false,
+             channel_id: None,
+             audio_track: None,
++            dub: Dub::Off,
+             show_stats: false,
+         }
+         .with_cx(cx)
+@@ -838,6 +841,7 @@ impl Player {
+                 self.loading = false;
+                 self.eof = false;
+                 self.apply_caption();
++                self.attach_dub(cx);
+                 cx.emit(PlayerEvent::Loaded);
+                 cx.notify();
+             }
+@@ -1034,7 +1038,13 @@ impl Player {
+             let _ = this.update(cx, |p, _| {
+                 let Some(mpv) = p.mpv.as_ref().filter(|_| p.video.is_some() && !p.loading) else { return };
+                 if mpv.get_string("current-ao").is_none_or(|ao| ao.is_empty()) {
+-                    mpv.set("aid", "auto");
++                    if let Dub::On { track: Some(track), .. } = &p.dub {
++                        if mpv.get_string("lavfi-complex").is_none_or(|graph| graph.is_empty()) {
++                            mpv.set("aid", track);
++                        }
++                    } else {
++                        mpv.set("aid", "auto");
++                    }
+                     let _ = mpv.command(&["ao-reload"]);
+                 }
+             });
+@@ -1447,6 +1457,7 @@ impl Player {
+         if let Some(old) = self.frame.take() {
+             cx.drop_image(old, None);
+         }
++        self.clear_dub(Some(&mpv));
+         let _ = mpv.command(&["stop"]);
+         self.apply_ab_loop();
+         // mpv can still redraw the stopped video's last picture (when the player moves to
+@@ -1782,6 +1793,12 @@ impl Player {
+             opts.push(mpv_media_title_option(&v.title));
+         }
+         mpv.set("vid", if self.audio_only || !self.video_visible() { "no" } else { "auto" });
++        if let Dub::On { original, track, .. } = &mut self.dub {
++            if track.take().is_some() {
++                let _ = mpv.command_sync(&["set", "lavfi-complex", ""]);
++                mpv.set("aid", original);
++            }
++        }
+         self.loading = true;
+         // mpv 0.38 added an index argument; older libmpv (Ubuntu 22.04's 0.34) takes options third
+         let joined = opts.join(",");
+@@ -1989,8 +2006,123 @@ impl Player {
+         self.load_current(Some(t), true, cx);
+     }
+ 
++    pub fn can_dub(&self) -> bool {
++        !self.loading && self.error.is_none() && self.streams.is_some()
++            && self.video.as_ref().is_some_and(|v| !v.is_live && !v.is_upcoming)
++            && !self.is_live()
++    }
++
++    pub fn dub_label(&self) -> &'static str {
++        match self.dub {
++            Dub::Off => "Off",
++            Dub::Pending(_) => "Preparing translation…",
++            Dub::On { .. } => "On",
++        }
++    }
++
++    pub fn toggle_dub(&mut self, cx: &mut Context<Self>) {
++        match self.dub {
++            Dub::Pending(_) => return,
++            Dub::On { .. } => {
++                let mpv = self.mpv.clone();
++                self.clear_dub(mpv.as_deref());
++                cx.notify();
++                return;
++            }
++            Dub::Off if !self.can_dub() => return,
++            Dub::Off => {}
++        }
++        let Some(video) = &self.video else { return };
++        let id = video.id.clone();
++        let seconds = video.duration_secs.unwrap_or(self.duration.max(0.0) as u64);
++        let serial = self.load_serial;
++        let request = rand::random();
++        self.dub = Dub::Pending(request);
++        cx.notify();
++        cx.spawn(async move |this, cx| {
++            let result = blocking(move || {
++                let token = super::vot_login::voice_token()?;
++                VotAudio::translate(&id, seconds, token)
++            }).await;
++            let _ = this.update(cx, |p, cx| {
++                if p.load_serial != serial || !matches!(p.dub, Dub::Pending(id) if id == request) {
++                    return;
++                }
++                match result {
++                    Ok(audio) => {
++                        p.dub = Dub::On { audio, original: "auto".into(), track: None };
++                        if !p.loading {
++                            p.attach_dub(cx);
++                        }
++                    }
++                    Err(msg) => {
++                        p.dub = Dub::Off;
++                        toast(cx, translate(msg));
++                    }
++                }
++                cx.notify();
++            });
++        }).detach();
++    }
++
++    fn attach_dub(&mut self, cx: &mut Context<Self>) {
++        let Some(mpv) = &self.mpv else { return };
++        let Dub::On { audio, original, track } = &mut self.dub else { return };
++        *original = mpv.get_string("aid").unwrap_or_else(|| "auto".into());
++        let path = audio.path();
++        let result = mpv.command_sync(&["audio-add", &path.to_string_lossy(), "select", "VOT (Русский)", "ru"]);
++        *track = mpv.get_string("aid").filter(|id| id.as_str() != original.as_str() && id.parse::<u32>().is_ok());
++        if result.is_err() || track.is_none() {
++            mpv.set("aid", original);
++            self.dub = Dub::Off;
++            toast(cx, translate("Could not switch to VOT audio"));
++        } else if let Some(track) = track.as_deref() {
++            if !super::vot::mix_audio(mpv, original, track, MixChannel::Original.volume(), MixChannel::Voice.volume()) {
++                toast(cx, translate("Could not mix the original audio with VOT"));
++            }
++        }
++    }
++
++    fn clear_dub(&mut self, mpv: Option<&Mpv>) {
++        let dub = std::mem::take(&mut self.dub);
++        if let (Some(mpv), Dub::On { original, track: Some(track), .. }) = (mpv, &dub) {
++            let _ = mpv.command_sync(&["set", "lavfi-complex", ""]);
++            let _ = mpv.command_sync(&["audio-remove", track]);
++            mpv.set("aid", original);
++        }
++    }
++
++    pub(super) fn reset_dub(&mut self, cx: &mut Context<Self>) {
++        let mpv = self.mpv.clone();
++        self.clear_dub(mpv.as_deref());
++        cx.notify();
++    }
++
++    pub(super) fn change_vot_volume(&mut self, channel: MixChannel, delta: i16, cx: &mut Context<Self>) {
++        let current = channel.volume();
++        let next = (i16::from(current) + delta).clamp(0, 100) as u8;
++        if current == next {
++            return;
++        }
++        if let (Some(mpv), Dub::On { original, track: Some(track), .. }) = (&self.mpv, &self.dub) {
++            let (original_volume, voice_volume) = match channel {
++                MixChannel::Original => (next, MixChannel::Voice.volume()),
++                MixChannel::Voice => (MixChannel::Original.volume(), next),
++            };
++            if !super::vot::mix_audio(mpv, original, track, original_volume, voice_volume) {
++                toast(cx, translate("Could not mix the original audio with VOT"));
++                return;
++            }
++        }
++        channel.save(next);
++        cx.notify();
++    }
++
+     pub fn set_audio_track(&mut self, lang: Option<String>, cx: &mut Context<Self>) {
++        let mpv = self.mpv.clone();
++        self.clear_dub(mpv.as_deref());
+         if self.audio_track == lang {
++            cx.notify();
+             return;
+         }
+         self.audio_track = lang;
+@@ -2674,6 +2806,8 @@ impl Player {
+         self.save_progress(true);
+         self.finish_playback_history();
+         self.load_serial += 1;
++        let mpv = self.mpv.clone();
++        self.clear_dub(mpv.as_deref());
+         if let Some(m) = &self.mpv {
+             let _ = m.command(&["stop"]);
+         }
+diff --git a/src/player/mod.rs b/src/player/mod.rs
+index 4d8e8f8..2e5921c 100644
+--- a/src/player/mod.rs
++++ b/src/player/mod.rs
+@@ -6,3 +6,5 @@ pub mod preview;
+ pub mod proxy;
+ pub mod shorts_preload;
+ mod captions;
++mod vot;
++mod vot_login;
+diff --git a/src/player/view.rs b/src/player/view.rs
+index 807a45c..3fb60ec 100644
+--- a/src/player/view.rs
++++ b/src/player/view.rs
+@@ -351,6 +351,7 @@ mod speed_slider_tests {
+ #[derive(Clone, Copy, PartialEq)]
+ enum Menu {
+     Main,
++    Vot,
+     Quality,
+     Speed,
+     Captions,
+@@ -387,6 +388,8 @@ enum CapField {
+ 
+ pub struct PlayerView {
+     player: Entity<Player>,
++    vot_login: Option<super::vot_login::Login>,
++    vot_connecting: bool,
+     /// Repaints "Stats for nerds" every second while it's open (one task, not one per frame)
+     stats_tick: Option<Task<()>>,
+     pub mini: bool,
+@@ -438,6 +441,8 @@ impl PlayerView {
+     pub fn new(player: Entity<Player>, mini: bool, cx: &mut Context<Self>) -> Self {
+         let sub = cx.observe(&player, |_, _, cx| cx.notify());
+         Self {
++            vot_login: None,
++            vot_connecting: false,
+             stats_tick: None,
+             player,
+             mini,
+@@ -2812,6 +2817,30 @@ impl PlayerView {
+             .with_animation("stats-in", Animation::new(Duration::from_millis(160)).with_easing(ease_out_quint()), |d, t| d.opacity(t))
+     }
+ 
++    fn finish_vot_login(&mut self, cx: &mut Context<Self>) {
++        let Some(login) = &self.vot_login else { return };
++        let address = cx.read_from_clipboard().and_then(|item| item.text()).unwrap_or_default();
++        let code = match login.code(&address) {
++            Ok(code) => code,
++            Err(message) => {
++                crate::ui::toast(cx, translate(message));
++                return;
++            }
++        };
++        let Some(login) = self.vot_login.take() else { return };
++        self.vot_connecting = true;
++        cx.notify();
++        cx.spawn(async move |this, cx| {
++            let result = crate::ui::blocking(move || login.exchange(code).and_then(super::vot_login::save)).await;
++            let _ = this.update(cx, |t, cx| {
++                t.vot_connecting = false;
++                let message = result.err().unwrap_or("Signed in to Yandex");
++                crate::ui::toast(cx, translate(message));
++                cx.notify();
++            });
++        }).detach();
++    }
++
+     fn render_menu(&mut self, menu: Menu, cx: &mut Context<Self>) -> impl IntoElement {
+         let pl = self.player.read(cx);
+         let row = |id: SharedString, icon_name: Option<&str>, label: String, value: Option<String>, active: bool| {
+@@ -2930,10 +2959,92 @@ impl PlayerView {
+                         let cur = pl.audio_track.clone().unwrap_or_else(|| translate("Default").into());
+                         d.child(row("m-a".into(), Some("languages"), translate("Audio track").into(), Some(cur), false).on_click(cx.listener(|t, _, _, cx| { t.menu = Some(Menu::Audio); cx.notify() })))
+                     })
++                    .when(pl.can_dub(), |d| {
++                        d.child(
++                            row("m-vot".into(), Some("languages"), translate("Russian voice-over (VOT)").into(),
++                                Some(translate(pl.dub_label()).into()), false)
++                                .on_click(cx.listener(|t, _, _, cx| {
++                                    t.menu = Some(Menu::Vot);
++                                    cx.notify();
++                                })),
++                        )
++                    })
+                     .child(row("m-c".into(), Some("captions"), translate("Subtitles/CC").into(), Some(caption), false).on_click(cx.listener(|t, _, _, cx| { t.menu = Some(Menu::Captions); cx.notify() })))
+                     .child(row("m-s".into(), Some("gauge"), translate("Playback speed").into(), Some(speed_label(speed)), false).on_click(cx.listener(|t, _, _, cx| { t.menu = Some(Menu::Speed); cx.notify() })))
+                     .child(row("m-q".into(), Some("sliders-horizontal"), translate("Quality").into(), Some(q), false).on_click(cx.listener(|t, _, _, cx| { t.menu = Some(Menu::Quality); cx.notify() })));
+             }
++            Menu::Vot => {
++                use super::vot::MixChannel;
++                use super::vot_login as account;
++                let signed_in = account::signed_in();
++                let live = account::voices();
++                let dub_label = translate(pl.dub_label()).to_string();
++                panel = panel.child(header("Russian voice-over (VOT)", Menu::Main, cx)).child(
++                    row("vot-dub".into(), Some("languages"), translate("Russian voice-over (VOT)").into(),
++                        Some(dub_label), false)
++                        .on_click(cx.listener(|t, _, _, cx| {
++                            t.player.update(cx, |p, cx| p.toggle_dub(cx));
++                        }))
++                );
++                for (channel, label) in [
++                    (MixChannel::Original, "Original audio volume"),
++                    (MixChannel::Voice, "Voice-over volume"),
++                ] {
++                    let volume = channel.volume();
++                    panel = panel.child(
++                        div().id(label).flex().items_center().gap_1().px_3().py_2().text_sm().text_color(white())
++                            .child(div().flex_1().child(translate(label).to_string()))
++                            .child(crate::ui::icon_button("vot-volume-minus", "minus", cx).text_color(white())
++                                .on_click(cx.listener(move |t, _, _, cx| {
++                                    t.player.update(cx, |p, cx| p.change_vot_volume(channel, -10, cx));
++                                    cx.notify();
++                                })))
++                            .child(div().w(px(42.)).text_center().child(format!("{volume}%")))
++                            .child(crate::ui::icon_button("vot-volume-plus", "plus", cx).text_color(white())
++                                .on_click(cx.listener(move |t, _, _, cx| {
++                                    t.player.update(cx, |p, cx| p.change_vot_volume(channel, 10, cx));
++                                    cx.notify();
++                                }))),
++                    );
++                }
++                if cfg!(windows) {
++                    if signed_in {
++                        panel = panel
++                            .child(row("vot-voice".into(), None, translate("Lively voices").into(),
++                                Some(translate(if live { "On" } else { "Off" }).into()), false)
++                                .on_click(cx.listener(move |t, _, _, cx| {
++                                    account::set_voices(!live);
++                                    t.player.update(cx, |p, cx| p.reset_dub(cx));
++                                    cx.notify();
++                                })))
++                            .child(row("vot-signout".into(), None, translate("Sign out of Yandex").into(), None, false)
++                                .on_click(cx.listener(|t, _, _, cx| {
++                                    account::sign_out();
++                                    t.player.update(cx, |p, cx| p.reset_dub(cx));
++                                    cx.notify();
++                                })));
++                    } else if self.vot_connecting {
++                        panel = panel.child(div().px_3().py_2().text_sm().text_color(white())
++                            .child(translate("Connecting to Yandex…").to_string()));
++                    } else {
++                        panel = panel.child(row("vot-signin".into(), None, translate("Sign in to Yandex").into(), None, false)
++                            .on_click(cx.listener(|t, _, _, cx| {
++                                let (login, url) = account::Login::start();
++                                t.vot_login = Some(login);
++                                crate::ui::open_web(url.as_str());
++                                cx.notify();
++                            })));
++                        if self.vot_login.is_some() {
++                            panel = panel.child(div().px_3().py_2().text_sm().text_color(white())
++                                .child(translate("After confirming in Yandex, copy the full address of the confirmation page.").to_string()))
++                                .child(row("vot-finish".into(), None, translate("Paste address and finish sign-in").into(), None, false)
++                                    .on_click(cx.listener(|t, _, _, cx| t.finish_vot_login(cx))));
++                        }
++                    }
++                    panel = panel.child(div().px_3().py_2().text_xs().text_color(hsla(0., 0., 1., 0.7))
++                        .child(translate("Lively voices are available for supported videos in English.").to_string()));
++                }
++            }
+             Menu::Quality => {
+                 let cur = pl.quality;
+                 let quals: Vec<(u32, f64)> = pl.available_qualities().into_iter().map(|q| (q, pl.quality_fps(q))).collect();

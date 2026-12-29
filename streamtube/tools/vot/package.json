@@ -1,0 +1,16 @@
+{
+  "name": "vot",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "esbuild bridge.mjs --bundle --platform=node --format=esm --target=node22 --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --outfile=dist/streamtube-vot.mjs"
+  },
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@vot.js/node": "3.2.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
