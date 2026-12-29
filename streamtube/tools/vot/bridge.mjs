@@ -3,8 +3,9 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import VOTClient from "@vot.js/node/client";
+import { availableLangs, availableTTS } from "@vot.js/shared/consts";
 
-const [id, seconds, output, mode] = process.argv.slice(2);
+const [id, seconds, output, mode = "standard", requestLang = "auto", responseLang = "ru"] = process.argv.slice(2);
 const deadline = AbortSignal.timeout(180_000);
 const maxBytes = 256 * 1024 * 1024;
 const duration = Number(seconds);
@@ -15,6 +16,11 @@ try {
     throw new Error("invalid-video");
   }
   const lively = mode === "live";
+  if ((!lively && mode !== "standard") || !availableLangs.includes(requestLang) ||
+      !availableTTS.includes(responseLang) || requestLang === responseLang ||
+      (lively && responseLang !== "ru")) {
+    throw new Error("invalid-language");
+  }
   const apiToken = lively ? readFileSync(0, "utf8").trim() : undefined;
   if (lively && !apiToken) throw new Error("sign-in-required");
   const client = new VOTClient({
@@ -35,9 +41,9 @@ try {
   for (let firstRequest = true; ; firstRequest = false) {
     const result = await client.translateVideo({
       videoData,
-      requestLang: lively ? "en" : "auto",
-      responseLang: "ru",
-      extraOpts: { firstRequest, useLivelyVoice: lively },
+      requestLang,
+      responseLang,
+      extraOpts: { firstRequest, useLivelyVoice: lively, forceSourceLang: requestLang !== "auto" },
       shouldSendFailedAudio: false,
     });
     if (result.status === 6) throw new Error("audio-required");

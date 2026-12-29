@@ -21,7 +21,7 @@ internal static class VotSetup
             string backup = Install(target);
             if (!test)
             {
-                string message = "VOT готов. Открой Stream Tube и выбери ⚙ → Русская озвучка (VOT).";
+                string message = "VOT готов. Открой Stream Tube и выбери ⚙ → Озвучка (VOT) → Язык озвучки.";
                 if (backup != null) message += "\n\nРезервная копия: " + Path.GetFileName(backup);
                 MessageBox.Show(message, Title, MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
@@ -76,7 +76,8 @@ internal static class VotSetup
 
     private static bool Supported(string hash)
     {
-        return hash == PayloadInfo.OriginalHash || hash == PayloadInfo.AppHash;
+        const string Vot100 = "bcb27b77b993419f51c24604d7fc9c36b5af4abaa35b3c737410e0ab4e6ca1e7";
+        return hash == PayloadInfo.OriginalHash || hash == PayloadInfo.AppHash || hash == Vot100;
     }
 
     private static string Install(string target)

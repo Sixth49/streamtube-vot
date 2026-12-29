@@ -22,7 +22,7 @@ EXE = "Install-StreamTube-VOT.exe"
 SOURCES = (
     "src/player/vot.rs", "src/player/vot_login.rs",
     "tools/vot/.gitignore", "tools/vot/package.json",
-    "tools/vot/package-lock.json", "tools/vot/bridge.mjs",
+    "tools/vot/package-lock.json", "tools/vot/bridge.mjs", "tools/vot/languages.test.mjs",
 )
 
 

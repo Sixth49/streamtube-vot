@@ -1,6 +1,6 @@
 # Сборка для Windows x64
 
-Для обычной установки используйте [готовый ZIP](https://github.com/Sixth49/streamtube-vot/releases/download/v1.0.0/Install-StreamTube-VOT-Windows-x64.zip). Команды ниже предназначены для разработчиков. Выполняйте их в PowerShell из корня этого репозитория.
+Для обычной установки используйте [готовый ZIP](https://github.com/Sixth49/streamtube-vot/releases/latest/download/Install-StreamTube-VOT-Windows-x64.zip). Команды ниже предназначены для разработчиков. Выполняйте их в PowerShell из корня этого репозитория.
 
 ## Подготовка
 
@@ -22,17 +22,20 @@ try {
     if ($LASTEXITCODE) { throw 'npm ci failed' }
     npm.cmd --prefix tools/vot run build
     if ($LASTEXITCODE) { throw 'VOT bundle failed' }
+    node tools/vot/languages.test.mjs
+    if ($LASTEXITCODE) { throw 'Language tests failed' }
     $env:STREAMTUBE_EMBED_VOT = '1'
+    $env:CARGO_PROFILE_DEV_DEBUG = '0'
     cargo build --locked
     if ($LASTEXITCODE) { throw 'Rust build failed' }
-    cargo test --locked vot_login
+    cargo test --locked vot
 } finally {
-    Remove-Item Env:STREAMTUBE_EMBED_VOT -ErrorAction SilentlyContinue
+    Remove-Item Env:STREAMTUBE_EMBED_VOT, Env:CARGO_PROFILE_DEV_DEBUG -ErrorAction SilentlyContinue
     Pop-Location
 }
 ```
 
-В установщике v1.0.0 использован профиль Cargo `dev`. Параметр `STREAMTUBE_EMBED_VOT` встраивает файл `tools/vot/dist/streamtube-vot.mjs` в плеер и включает графическую подсистему Windows. Для оптимизированной сборки добавьте `--release` в команду сборки и передайте `--app upstream/target/release/streamtube.exe` обоим скриптам из следующего раздела.
+В установщике v1.1.0 использован профиль Cargo `dev`. Параметр `STREAMTUBE_EMBED_VOT` встраивает файл `tools/vot/dist/streamtube-vot.mjs` в плеер и включает графическую подсистему Windows. Для оптимизированной сборки добавьте `--release` в команду сборки и передайте `--app upstream/target/release/streamtube.exe` обоим скриптам из следующего раздела.
 
 ## Упаковка и тест
 
@@ -51,7 +54,9 @@ Get-FileHash dist/Install-StreamTube-VOT-Windows-x64.zip -Algorithm SHA256
 
 Упаковщик проверяет наличие встроенного JavaScript и графической подсистемы Windows, добавляет [значок](../assets/streamtube-vot.ico), плеер, переносимый Node.js и уведомления о лицензиях. DLL плеера остаются в папке исходной установки. Тест запускает собранный установщик только во временной копии, проверяет выбор папки, резервную копию, повторную установку, обработку конфликтов, значок и запуск Node.js с пустым `PATH`.
 
-Проверить реальную озвучку можно вручную на коротком англоязычном видео. Включите VOT, измените обе громкости, перемотайте ролик, выключите перевод и убедитесь, что звук оригинала восстановился. Для живых голосов потребуется отдельный тест с аккаунтом Яндекса.
+Для проверки обновления с версии 1.0.0 передайте тесту аргумент `--previous` с путём к плееру из этого релиза. Тест использует временную копию. Тест языков проверяет сформированные библиотекой запросы и использование авторизации с имитацией сервиса.
+
+Проверить реальную озвучку можно вручную на коротком англоязычном видео. Включите VOT, измените обе громкости, перемотайте ролик, выключите перевод и убедитесь, что звук оригинала восстановился. Проверьте смену языка во время перевода. Для живых голосов выберите перевод на русский и войдите в Яндекс. Проверьте два видео с разными исходными языками.
 
 ## Что входит в исходники
 
