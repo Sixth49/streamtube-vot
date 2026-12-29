@@ -23,6 +23,7 @@ SOURCES = (
     "src/player/vot.rs", "src/player/vot_login.rs",
     "tools/vot/.gitignore", "tools/vot/package.json",
     "tools/vot/package-lock.json", "tools/vot/bridge.mjs", "tools/vot/languages.test.mjs",
+    "tools/vot/upload.mjs", "tools/vot/upload.test.mjs",
 )
 
 

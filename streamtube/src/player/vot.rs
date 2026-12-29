@@ -2,6 +2,37 @@ use std::{fs, io::Write, path::PathBuf, process::{Command, Stdio}};
 
 const EMBEDDED_BRIDGE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/streamtube-vot.mjs"));
 
+pub(super) fn uploads_allowed() -> bool {
+    crate::store::kv_get("vot_upload_audio").as_deref() == Some("on")
+}
+
+pub(super) fn set_uploads(allow: bool) {
+    crate::store::kv_set("vot_upload_audio", if allow { "on" } else { "off" });
+}
+
+// Only hand out Stream Tube's loopback URLs. Never pass a media URL, cookie or
+// filesystem path from a page directly to the translation service.
+pub(super) fn upload_source(info: &crate::api::types::StreamInfo, id: &str) -> Option<String> {
+    if info.id != id || info.is_live { return None; }
+    let youtube = |url: &str| url::Url::parse(url).ok().is_some_and(|u|
+        u.scheme() == "https" && u.host_str().is_some_and(|h| h.ends_with(".googlevideo.com")));
+    let adaptive = info.audio.iter()
+        .filter(|f| f.is_audio && !f.is_muxed && f.mime.starts_with("audio/") && youtube(&f.url))
+        .min_by_key(|f| {
+            let original = f.audio_language.as_deref().is_some_and(crate::api::streams::is_original_audio_label)
+                || info.original_language.as_ref().is_some_and(|lang| Some(lang) == f.audio_language.as_ref());
+            (!original, !f.audio_default, !f.mime.contains("mp4"), f.bitrate.abs_diff(64_000))
+        });
+    let local = if let Some(track) = adaptive {
+        super::proxy::local_url(&track.url, track.content_length, &track.mime)
+    } else {
+        let master = info.hls_url.as_deref().filter(|url| youtube(url))?;
+        // With no explicit rendition the player proxy prefers original audio.
+        super::proxy::local_hls(master, 0, None)
+    };
+    local.starts_with("http://127.0.0.1:").then_some(local)
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) struct Language {
     pub code: &'static str,
@@ -60,6 +91,39 @@ impl Languages {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn no_muxed_or_unrelated_uploads() {
+        let mut info = crate::api::types::StreamInfo::default();
+        info.id = "testVideo01".into();
+        info.audio.push(crate::api::types::StreamFormat {
+            is_audio: true, is_muxed: true, mime: "audio/mp4".into(),
+            url: "https://media.googlevideo.com/media".into(), ..Default::default()
+        });
+        assert!(upload_source(&info, &info.id).is_none());
+        info.audio[0].is_muxed = false;
+        assert!(upload_source(&info, "testVideo02").is_none());
+        info.audio[0].url = "file:///local/audio".into();
+        assert!(upload_source(&info, &info.id).is_none());
+    }
+
+    #[test]
+    #[ignore = "Requests an English translation and permits uploading the specified public video's audio"]
+    fn english_with_upload() {
+        let id = std::env::var("VOT_TEST_PUBLIC_VIDEO").expect("Set VOT_TEST_PUBLIC_VIDEO explicitly");
+        let info = crate::api::streams::get_streams(&id).expect("public video");
+        let source = upload_source(&info, &id).expect("original audio");
+        println!("Backend {} duration {} HLS {}", info.source, info.length_secs, source.contains("/h/"));
+        let active = std::sync::Arc::new(());
+        let audio = Audio::translate(&id, info.length_secs, Languages::from_saved(Some("en")), None,
+            Some(Some(source)), std::sync::Arc::downgrade(&active)).unwrap();
+        assert_eq!(audio.target, EN);
+        println!("Received {} bytes", std::fs::metadata(audio.path()).unwrap().len());
+        if let Some(path) = std::env::var_os("VOT_TEST_OUTPUT") {
+            let mut out = std::fs::File::create_new(path).unwrap();
+            std::io::copy(&mut std::fs::File::open(audio.path()).unwrap(), &mut out).unwrap();
+        }
+    }
 
     #[test]
     fn languages_and_live_voice_rules() {
@@ -155,7 +219,7 @@ impl Audio {
 
     pub(super) fn translate(
         video_id: &str, duration: u64, languages: Languages, token: Option<Vec<u8>>,
-        request: std::sync::Weak<()>,
+        upload: Option<Option<String>>, request: std::sync::Weak<()>,
     ) -> Result<Self, &'static str> {
         let exe = std::env::current_exe().map_err(|_| "VOT module is missing")?;
         let directory = std::env::temp_dir().join(format!("streamtube-vot-{:032x}", rand::random::<u128>()));
@@ -177,17 +241,25 @@ impl Audio {
         command.arg(bridge).arg(video_id).arg(duration.to_string()).arg(audio.path())
             .arg(if token.is_some() { "live" } else { "standard" })
             .arg(languages.source.code).arg(languages.target.code)
-            .stdin(if token.is_some() { Stdio::piped() } else { Stdio::null() })
+            .stdin(if token.is_some() || upload.is_some() { Stdio::piped() } else { Stdio::null() })
             .stdout(Stdio::null()).stderr(Stdio::null());
+        if upload.is_some() { command.arg("upload"); }
+        #[cfg(test)]
+        command.stderr(Stdio::inherit());
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         }
         let mut child = command.spawn().map_err(|_| "VOT requires Node.js 22.19 or newer")?;
-        if let Some(mut token) = token {
-            let result = child.stdin.take().expect("piped stdin").write_all(&token);
-            token.fill(0);
+        if token.is_some() || upload.is_some() {
+            let mut input = token.unwrap_or_default();
+            if let Some(source) = upload {
+                input.push(b'\n');
+                input.extend_from_slice(source.as_deref().unwrap_or("").as_bytes());
+            }
+            let result = child.stdin.take().expect("piped stdin").write_all(&input);
+            input.fill(0);
             if result.is_err() {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -212,6 +284,8 @@ impl Audio {
             Some(2) => Err("VOT requires an audio upload for this video"),
             Some(3) => Err("VOT is still preparing the translation. Try again later."),
             Some(4) => Err("Sign in to Yandex again"),
+            Some(5) => Err("Could not read the original audio track"),
+            Some(6) => Err("Could not upload audio to Yandex"),
             _ => Err("VOT could not translate this video"),
         }
     }

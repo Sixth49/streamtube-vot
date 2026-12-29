@@ -77,7 +77,8 @@ internal static class VotSetup
     private static bool Supported(string hash)
     {
         const string Vot100 = "bcb27b77b993419f51c24604d7fc9c36b5af4abaa35b3c737410e0ab4e6ca1e7";
-        return hash == PayloadInfo.OriginalHash || hash == PayloadInfo.AppHash || hash == Vot100;
+        const string Vot110 = "0bfb3bc84a0a04f788e0715769840bfc7ae3312e5161e2084c7875e844b65361";
+        return hash == PayloadInfo.OriginalHash || hash == PayloadInfo.AppHash || hash == Vot100 || hash == Vot110;
     }
 
     private static string Install(string target)

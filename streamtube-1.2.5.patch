@@ -34,10 +34,10 @@ index db5fcdb..642d7dd 100644
      #[cfg(windows)]
      {
 diff --git a/src/i18n/locales/ru.json b/src/i18n/locales/ru.json
-index 9bbc942..bcbe5c2 100644
+index 9bbc942..ea66929 100644
 --- a/src/i18n/locales/ru.json
 +++ b/src/i18n/locales/ru.json
-@@ -480,6 +480,40 @@
+@@ -480,6 +480,45 @@
    "Raise video quality": "Повысить качество видео",
    "Subtitles/CC": "Субтитры",
    "Audio track": "Звуковая дорожка",
@@ -53,7 +53,12 @@ index 9bbc942..bcbe5c2 100644
 +  "Could not prepare VOT module": "Не удалось подготовить модуль VOT",
 +  "Could not save VOT audio": "Не удалось сохранить озвучку VOT",
 +  "VOT requires Node.js 22.19 or newer": "Для VOT требуется Node.js 22.19 или новее",
-+  "VOT requires an audio upload for this video": "Для озвучки этого ролика VOT требует загрузить исходное аудио",
++  "VOT requires an audio upload for this video": "Для перевода включи «Отправлять аудио в Яндекс» и повтори попытку",
++  "Send audio to Yandex": "Отправлять аудио в Яндекс",
++  "Only when VOT requests it. Applies to future videos too.": "Только по запросу VOT. Настройка действует и для следующих видео.",
++  "Could not read the original audio track": "Не удалось получить отдельную звуковую дорожку видео",
++  "Could not upload audio to Yandex": "Не удалось отправить аудио в Яндекс",
++  "Could not save audio upload preference": "Не удалось сохранить настройку отправки аудио",
 +  "VOT is still preparing the translation. Try again later.": "VOT ещё готовит перевод. Попробуйте позже.",
 +  "VOT could not translate this video": "VOT не смог перевести этот ролик",
 +  "Could not switch to VOT audio": "Не удалось включить озвучку VOT",
@@ -89,7 +94,7 @@ index 2b778ff..ec3c960 100644
  mod assets;
  mod display;
 diff --git a/src/player/controller.rs b/src/player/controller.rs
-index 60d87da..28329ee 100644
+index 60d87da..2217ecd 100644
 --- a/src/player/controller.rs
 +++ b/src/player/controller.rs
 @@ -1,5 +1,6 @@
@@ -165,7 +170,7 @@ index 60d87da..28329ee 100644
          self.loading = true;
          // mpv 0.38 added an index argument; older libmpv (Ubuntu 22.04's 0.34) takes options third
          let joined = opts.join(",");
-@@ -1989,8 +2009,146 @@ impl Player {
+@@ -1989,8 +2009,160 @@ impl Player {
          self.load_current(Some(t), true, cx);
      }
  
@@ -181,6 +186,18 @@ index 60d87da..28329ee 100644
 +            Dub::Pending(_) => "Preparing translation…",
 +            Dub::On { .. } => "On",
 +        }
++    }
++
++    pub(super) fn set_vot_upload(&mut self, enabled: bool, cx: &mut Context<Self>) {
++        super::vot::set_uploads(enabled);
++        if matches!(self.dub, Dub::Pending(_)) {
++            self.reset_dub(cx);
++            if enabled && super::vot::uploads_allowed() { self.toggle_dub(cx); }
++        }
++        if super::vot::uploads_allowed() != enabled {
++            toast(cx, translate("Could not save audio upload preference"));
++        }
++        cx.notify();
 +    }
 +
 +    pub(super) fn select_vot_language(&mut self, language: super::vot::Language, target: bool, cx: &mut Context<Self>) {
@@ -221,13 +238,15 @@ index 60d87da..28329ee 100644
 +        let pending = Arc::new(());
 +        let request = Arc::downgrade(&pending);
 +        let languages = self.vot_languages;
++        let upload = super::vot::uploads_allowed().then(||
++            self.streams.as_deref().and_then(|info| super::vot::upload_source(info, &id)));
 +        self.dub = Dub::Pending(pending);
 +        cx.notify();
 +        cx.spawn(async move |this, cx| {
 +            let worker = request.clone();
 +            let result = blocking(move || {
 +                let token = if languages.supports_live() { super::vot_login::voice_token()? } else { None };
-+                VotAudio::translate(&id, seconds, languages, token, worker)
++                VotAudio::translate(&id, seconds, languages, token, upload, worker)
 +            }).await;
 +            let _ = this.update(cx, |p, cx| {
 +                if p.load_serial != serial || !matches!(&p.dub, Dub::Pending(active) if Arc::as_ptr(active) == request.as_ptr()) {
@@ -312,7 +331,7 @@ index 60d87da..28329ee 100644
              return;
          }
          self.audio_track = lang;
-@@ -2674,6 +2832,8 @@ impl Player {
+@@ -2674,6 +2846,8 @@ impl Player {
          self.save_progress(true);
          self.finish_playback_history();
          self.load_serial += 1;
@@ -332,7 +351,7 @@ index 4d8e8f8..2e5921c 100644
 +mod vot;
 +mod vot_login;
 diff --git a/src/player/view.rs b/src/player/view.rs
-index 807a45c..38b192a 100644
+index 807a45c..41a363b 100644
 --- a/src/player/view.rs
 +++ b/src/player/view.rs
 @@ -351,6 +351,9 @@ mod speed_slider_tests {
@@ -413,7 +432,7 @@ index 807a45c..38b192a 100644
              .max_h(px(380.))
              .overflow_y_scroll()
              .py_2()
-@@ -2930,10 +2966,132 @@ impl PlayerView {
+@@ -2930,10 +2966,142 @@ impl PlayerView {
                          let cur = pl.audio_track.clone().unwrap_or_else(|| translate("Default").into());
                          d.child(row("m-a".into(), Some("languages"), translate("Audio track").into(), Some(cur), false).on_click(cx.listener(|t, _, _, cx| { t.menu = Some(Menu::Audio); cx.notify() })))
                      })
@@ -480,6 +499,16 @@ index 807a45c..38b192a 100644
 +                            })),
 +                    );
 +                }
++                let upload = super::vot::uploads_allowed();
++                panel = panel
++                    .child(row("vot-upload".into(), None, translate("Send audio to Yandex").into(),
++                        Some(translate(if upload { "On" } else { "Off" }).into()), false)
++                        .on_click(cx.listener(move |t, _, _, cx| {
++                            t.player.update(cx, |p, cx| p.set_vot_upload(!upload, cx));
++                            cx.notify();
++                        })))
++                    .child(div().px_4().pb_2().text_xs().text_color(hsla(0., 0., 1., 0.75))
++                        .child(translate("Only when VOT requests it. Applies to future videos too.").to_string()));
 +                for (channel, label) in [
 +                    (MixChannel::Original, "Original audio volume"),
 +                    (MixChannel::Voice, "Voice-over volume"),

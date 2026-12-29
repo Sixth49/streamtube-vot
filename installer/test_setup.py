@@ -105,7 +105,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--downloads", type=Path, default=ROOT / "downloads")
     parser.add_argument("--archive", type=Path, default=ROOT / "dist" / OUTPUT)
-    parser.add_argument("--previous", type=Path, help="Test updating the v1.0.0 player as well")
+    parser.add_argument("--previous", type=Path, help="Also test updating a v1.0.0 or v1.1.0 player")
     parser.add_argument("--app", type=Path, default=ROOT / "upstream/target/debug/streamtube.exe")
     options = parser.parse_args()
     unittest.main(argv=["test_setup"], verbosity=2)
