@@ -8,16 +8,20 @@
   Russian, English and Kazakh voice-over translation for Stream Tube Desktop 1.2.5 on Windows x64
 </p>
 <p align="center">
-  <strong><a href="https://github.com/Sixth49/streamtube-vot/releases/download/v1.2.0/Install-StreamTube-VOT-Windows-x64.zip">Download VOT 1.2.0 · ZIP · 51.9 MiB</a></strong>
+  <strong><a href="https://github.com/Sixth49/streamtube-vot/releases/download/v1.2.1/Install-StreamTube-VOT-Windows-x64.zip">Download VOT 1.2.1 · ZIP · 51.9 MiB</a></strong>
   &nbsp; · &nbsp;
-  <a href="https://github.com/Sixth49/streamtube-vot/releases/tag/v1.2.0">Release notes</a>
+  <a href="https://github.com/Sixth49/streamtube-vot/releases/tag/v1.2.1">Release notes</a>
   &nbsp; · &nbsp;
   <a href="https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases/tag/v1.2.5">Get Stream Tube 1.2.5</a>
 </p>
 
 Open **⚙ → Voice-over (VOT)** in the player to choose a language and adjust the original audio and the translated voice separately. Standard voice-over works without signing in. For Russian translations, sign in to Yandex to use **Lively voices**.
 
-## What's new in 1.2.0
+## What's new in 1.2.1
+
+- The VOT menu and messages appear in Russian when Stream Tube 1.2.5 uses Russian, Kazakh, Azerbaijani or Ukrainian. For other interface languages, VOT appears in English. You can choose the voice-over language separately.
+
+Version 1.2.0 added audio uploads on request.
 
 - Stream Tube can now send the original audio to Yandex when the translation service requests it. **Audio uploads are off by default.** [How to enable uploads](#when-yandex-requests-audio).
 - Fixed an error that could prevent the player from retrieving the translation after an audio upload.
@@ -26,7 +30,7 @@ Open **⚙ → Voice-over (VOT)** in the player to choose a language and adjust 
 ## Install or update
 
 1. Install [Stream Tube Desktop 1.2.5 for Windows x64](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases/tag/v1.2.5) or extract its official portable ZIP. Close the player if it is running.
-2. Download and extract [Install-StreamTube-VOT-Windows-x64.zip](https://github.com/Sixth49/streamtube-vot/releases/download/v1.2.0/Install-StreamTube-VOT-Windows-x64.zip). Run **Install-StreamTube-VOT.exe**. You can upgrade directly from VOT 1.0.0 or 1.1.0.
+2. Download and extract [Install-StreamTube-VOT-Windows-x64.zip](https://github.com/Sixth49/streamtube-vot/releases/download/v1.2.1/Install-StreamTube-VOT-Windows-x64.zip). Run **Install-StreamTube-VOT.exe**. You can upgrade directly from VOT 1.0.0, 1.1.0 or 1.2.0.
 3. The installer prompts are in Russian. Check the proposed path and choose **Yes (Да)** to install or **No (Нет)** to browse. If a file picker opens, select `streamtube.exe` in your Stream Tube folder.
 4. Open a video in Stream Tube. Go to **⚙ → Voice-over (VOT) → Voice-over language**. Choose a language, then turn on **Voice-over**.
 
@@ -35,7 +39,7 @@ The installer looks for the player next to the installer first, then in `%LOCALA
 **You do not need to install Rust, Git or Node.js.** The installer backs up `streamtube.exe`, replaces it with the VOT build and places a portable `node.exe` next to it. The player and translation module run without a console window. Translation requires an internet connection.
 
 <details>
-<summary>Verify the SHA-256 checksum of the 1.2.0 ZIP</summary>
+<summary>Verify the SHA-256 checksum of the 1.2.1 ZIP</summary>
 
 Open PowerShell in the folder containing the ZIP and run
 
@@ -43,7 +47,7 @@ Open PowerShell in the folder containing the ZIP and run
 Get-FileHash .\Install-StreamTube-VOT-Windows-x64.zip -Algorithm SHA256
 ```
 
-Compare the `Hash` value with `E17399887F979FF77542637E4A84C79676A3BBA84A22A0C44FD9B0865B09DBA7`.
+Compare the `Hash` value with `3FEBF01163CB59E5F302F42B3E3051A3274F1FC7B0556565125E0CEA3DA9544D`.
 </details>
 
 ## Player settings
@@ -79,7 +83,7 @@ The confirmation URL contains a one-time code. Keep it private. Windows protects
 
 ## Compatibility and rollback
 
-- The installer supports official **Stream Tube 1.2.5 for Windows x64** builds, upgrades from VOT 1.0.0 and 1.1.0, and reinstalling this build. The player folder must contain `libmpv-2.dll`. The installer checks file hashes and refuses to replace an unknown `streamtube.exe` or `node.exe`.
+- The installer supports official **Stream Tube 1.2.5 for Windows x64** builds, upgrades from VOT 1.0.0, 1.1.0 and 1.2.0, and reinstalling this build. The player folder must contain `libmpv-2.dll`. The installer checks file hashes and refuses to replace an unknown `streamtube.exe` or `node.exe`.
 - Translation availability varies by video. Live streams and videos longer than four hours are unsupported. Uploads require a separate YouTube audio track of up to 256 MiB.
 - To roll back, close Stream Tube and rename the current `streamtube.exe` to `streamtube-vot.exe`. Find the backup you want to restore and rename it from `streamtube.exe.pre-vot-XXXXXXXX.bak` to `streamtube.exe`. If VOT added `node.exe`, you can remove it when returning to the original player.
 - An official player update may overwrite the VOT build. A new player version will need a compatible integration.

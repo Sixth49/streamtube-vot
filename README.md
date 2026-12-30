@@ -8,16 +8,20 @@
   Русская, английская и казахская озвучка в плеере Stream Tube Desktop 1.2.5 для Windows x64
 </p>
 <p align="center">
-  <strong><a href="https://github.com/Sixth49/streamtube-vot/releases/download/v1.2.0/Install-StreamTube-VOT-Windows-x64.zip">Скачать VOT 1.2.0 · ZIP · 51,9 МиБ</a></strong>
+  <strong><a href="https://github.com/Sixth49/streamtube-vot/releases/download/v1.2.1/Install-StreamTube-VOT-Windows-x64.zip">Скачать VOT 1.2.1 · ZIP · 51,9 МиБ</a></strong>
   &nbsp; · &nbsp;
-  <a href="https://github.com/Sixth49/streamtube-vot/releases/tag/v1.2.0">Описание релиза</a>
+  <a href="https://github.com/Sixth49/streamtube-vot/releases/tag/v1.2.1">Описание релиза</a>
   &nbsp; · &nbsp;
   <a href="https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases/tag/v1.2.5">Скачать Stream Tube 1.2.5</a>
 </p>
 
 В меню **⚙ → Озвучка (VOT)** можно выбрать язык перевода и настроить громкость обеих дорожек. Обычная озвучка работает без входа. Для перевода на русский доступны **«Живые голоса»** с входом в Яндекс.
 
-## Что нового в 1.2.0
+## Что нового в 1.2.1
+
+- Меню и сообщения VOT отображаются на русском при русском, казахском, азербайджанском или украинском интерфейсе Stream Tube 1.2.5. Для остальных языков меню VOT отображается на английском. Язык озвучки можно выбирать отдельно.
+
+В версии 1.2.0 добавили отправку аудио по запросу Яндекса.
 
 - Если Яндексу для перевода нужна исходная дорожка, плеер может отправить её автоматически. **По умолчанию отправка выключена.** [Как разрешить отправку](#если-яндекс-запросил-аудио).
 - Исправлена ошибка при ожидании готовой озвучки после отправки звука.
@@ -26,7 +30,7 @@
 ## Установка и обновление
 
 1. Установите [Stream Tube Desktop 1.2.5](https://github.com/Avaneesh-Inamdar/Stream-Tube-Desktop/releases/tag/v1.2.5) для Windows x64 или распакуйте официальный переносимый ZIP. Если нужная версия уже есть, закройте её.
-2. Скачайте и распакуйте [Install-StreamTube-VOT-Windows-x64.zip](https://github.com/Sixth49/streamtube-vot/releases/download/v1.2.0/Install-StreamTube-VOT-Windows-x64.zip). Запустите **Install-StreamTube-VOT.exe**. Если у вас VOT 1.0.0 или 1.1.0, удалять его не нужно.
+2. Скачайте и распакуйте [Install-StreamTube-VOT-Windows-x64.zip](https://github.com/Sixth49/streamtube-vot/releases/download/v1.2.1/Install-StreamTube-VOT-Windows-x64.zip). Запустите **Install-StreamTube-VOT.exe**. Если у вас VOT 1.0.0, 1.1.0 или 1.2.0, удалять его не нужно.
 3. Проверьте путь и нажмите **Да**. Для выбора другой копии нажмите **Нет**. Если открылось окно выбора файла, укажите `streamtube.exe`.
 4. Откройте ролик в Stream Tube. В меню **⚙ → Озвучка (VOT) → Язык озвучки** выберите язык, затем включите пункт **Озвучка**.
 
@@ -35,7 +39,7 @@
 **Устанавливать Rust, Git или Node.js не нужно.** Установщик заменяет `streamtube.exe` на версию с VOT и кладёт рядом переносимый `node.exe`. Плеер и модуль перевода запускаются без окна консоли. Чтобы получить перевод, нужен интернет.
 
 <details>
-<summary>Проверить SHA-256 архива 1.2.0</summary>
+<summary>Проверить SHA-256 архива 1.2.1</summary>
 
 В папке с архивом откройте PowerShell и выполните команду
 
@@ -43,7 +47,7 @@
 Get-FileHash .\Install-StreamTube-VOT-Windows-x64.zip -Algorithm SHA256
 ```
 
-Сравните значение `Hash` с `E17399887F979FF77542637E4A84C79676A3BBA84A22A0C44FD9B0865B09DBA7`.
+Сравните значение `Hash` с `3FEBF01163CB59E5F302F42B3E3051A3274F1FC7B0556565125E0CEA3DA9544D`.
 </details>
 
 ## Настройки плеера
@@ -79,7 +83,7 @@ Get-FileHash .\Install-StreamTube-VOT-Windows-x64.zip -Algorithm SHA256
 
 ## Совместимость и восстановление
 
-- Поддерживаются официальные сборки **1.2.5 для Windows x64**, обновление с VOT 1.0.0 и 1.1.0 и повторная установка этой же сборки VOT. В папке должен быть `libmpv-2.dll`. Установщик сверяет контрольные суммы и не заменяет неизвестный `streamtube.exe` или чужой `node.exe`.
+- Поддерживаются официальные сборки **1.2.5 для Windows x64**, обновление с VOT 1.0.0, 1.1.0 и 1.2.0, а также повторная установка этой же сборки VOT. В папке должен быть `libmpv-2.dll`. Установщик сверяет контрольные суммы и не заменяет неизвестный `streamtube.exe` или чужой `node.exe`.
 - Перевод доступен не для всех видео. Прямые эфиры и видео длиннее четырёх часов не поддерживаются. Для отправки нужна отдельная аудиодорожка YouTube размером до 256 МиБ.
 - Чтобы вернуться к предыдущей версии, закройте Stream Tube. Переименуйте текущий `streamtube.exe` в `streamtube-vot.exe`, затем выберите резервную копию нужной версии и верните файлу `streamtube.exe.pre-vot-XXXXXXXX.bak` имя `streamtube.exe`. Если `node.exe` появился при установке VOT, его можно убрать.
 - Официальное обновление плеера может заменить исполняемый файл с VOT. Для другой версии понадобится совместимая сборка интеграции.
