@@ -21,6 +21,7 @@ OUTPUT = "Install-StreamTube-VOT-Windows-x64.zip"
 EXE = "Install-StreamTube-VOT.exe"
 SOURCES = (
     "src/player/vot.rs", "src/player/vot_login.rs",
+    "src/i18n/locales/vot-ru.json",
     "tools/vot/.gitignore", "tools/vot/package.json",
     "tools/vot/package-lock.json", "tools/vot/bridge.mjs", "tools/vot/languages.test.mjs",
     "tools/vot/upload.mjs", "tools/vot/upload.test.mjs",

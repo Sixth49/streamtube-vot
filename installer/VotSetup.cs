@@ -78,7 +78,9 @@ internal static class VotSetup
     {
         const string Vot100 = "bcb27b77b993419f51c24604d7fc9c36b5af4abaa35b3c737410e0ab4e6ca1e7";
         const string Vot110 = "0bfb3bc84a0a04f788e0715769840bfc7ae3312e5161e2084c7875e844b65361";
-        return hash == PayloadInfo.OriginalHash || hash == PayloadInfo.AppHash || hash == Vot100 || hash == Vot110;
+        const string Vot120 = "4fe440e5dd3837223994cae4cea799461d113cf10c8c42f123c56ead95d924cc";
+        return hash == PayloadInfo.OriginalHash || hash == PayloadInfo.AppHash ||
+            hash == Vot100 || hash == Vot110 || hash == Vot120;
     }
 
     private static string Install(string target)
